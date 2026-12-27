@@ -1,0 +1,30 @@
+# Builds CD Copy on a real Mac, tests it with a real CD image, and saves the app.
+name: Mac app
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tests, including a mounted PC-format CD image
+        run: |
+          mkdir -p disc/PHOTOS && echo hello > disc/PHOTOS/a.txt
+          hdiutil makehybrid -iso -joliet -default-volume-name "TEST CD" -o test.iso disc
+          hdiutil attach test.iso
+          mount
+          cargo test --release --locked -- --include-ignored
+      - name: Build the app
+        run: NO_OPEN=1 bash install.sh
+      - name: Check it opens and stays open
+        run: |
+          open "$HOME/Applications/CD Copy.app"
+          sleep 10
+          pgrep -x cdcopy
+      - run: ditto -c -k --keepParent "$HOME/Applications/CD Copy.app" "CD Copy.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CD Copy for Mac
+          path: CD Copy.zip
